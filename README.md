@@ -34,7 +34,11 @@
 </p>
 
 <p align="center">
-  <img src="https://github-profile-trophy.vercel.app/?username=Keerthana7654&theme=onedark&no-frame=true&no-bg=true&margin-w=10&column=7" width="100%" alt="GitHub trophies" />
+  <img src="./profile/cards/07-highlights.svg" width="100%" alt="Highlights: Crackathon runner-up, JSpiders certification, Google Skills badges, Exec Committee head" />
+</p>
+
+<p align="center">
+  <img src="./profile/cards/08-certificates.svg" width="100%" alt="Certificates and badges" />
 </p>
 
 <p align="center">
