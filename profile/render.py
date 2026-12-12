@@ -11,7 +11,7 @@ subset WOFF data URIs) so it animates inside GitHub's <img> sandbox.
 
 Edit the CONTENT block below to change any text.
 """
-import base64, io, os
+import base64, io, json, math, os
 from pathlib import Path
 from fontTools import subset as ftsubset
 from fontTools.ttLib import TTFont
@@ -19,6 +19,7 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent
 OUT, FONTS = ROOT / "cards", ROOT / "fonts"
 OUT.mkdir(exist_ok=True)
+ICONS = json.loads((ROOT / "icons.json").read_text())  # Simple Icons (CC0) paths + brand colours
 
 # ───────────────────────────── CONTENT ─────────────────────────────
 NAME = "Keerthana R."
@@ -28,25 +29,21 @@ TAGLINE = "Secure Spring Boot APIs  ·  React front ends  ·  schema to pixel"
 LOCATION = "Bengaluru, India"
 STATUS = "Open to SDE & Java full-stack roles"
 
-ABOUT = [  # (indent, [(token_class, text), ...])
-    (0, [("k", "public class "), ("t", "Keerthana "), ("k", "extends "), ("t", "Developer "), ("p", "{")]),
-    (1, [("k", "String "), ("v", "role"), ("p", " = "), ("s", '"Java Full-Stack Developer"'), ("p", ";")]),
-    (1, [("k", "String "), ("v", "base"), ("p", " = "), ("s", '"Bengaluru, Karnataka"'), ("p", ";")]),
-    (1, [("k", "String "), ("v", "study"), ("p", " = "), ("s", '"MCA, Bangalore University (2026)"'), ("p", ";")]),
-    (1, [("k", "String "), ("v", "lastRole"), ("p", " = "), ("s", '"Java Full Stack Intern @ Nex Fusion"'), ("p", ";")]),
-    (1, [("k", "List"), ("p", "<"), ("k", "String"), ("p", "> "), ("v", "loves"), ("p", " = "),
-         ("f", "List.of"), ("p", "("), ("s", '"REST APIs"'), ("p", ", "), ("s", '"Spring Security"'), ("p", ", "), ("s", '"clean UI"'), ("p", ");")]),
-    (1, [("c", "// tested, secure software, end to end")]),
-    (1, [("k", "boolean "), ("v", "availableNow"), ("p", " = "), ("n", "true"), ("p", ";")]),
-    (0, [("p", "}")]),
+CHAT = [  # (question, answer) pairs for the "About me" chat card
+    ("Hey! Quick intro?", "Hi, I'm Keerthana, a Java full-stack developer from Bengaluru."),
+    ("What do you build?", "Secure Spring Boot REST APIs with React front ends, from database schema to the last pixel."),
+    ("Where have you worked?", "Java Full Stack intern at Nex Fusion Technologies: 10 REST endpoints, 3 secured roles, 12+ tests."),
+    ("Tech you reach for?", "Java · Spring Boot · Spring Security · React · MySQL · Docker"),
+    ("And right now?", "Final-year MCA, shipping projects, and open to SDE and Java full-stack roles."),
 ]
+CHAT_STATUS = "online · replies within 24 hours"
 
-STACK = [  # (group, [tools])
-    ("Backend", ["Java", "Spring Boot", "Spring Security", "Hibernate / JPA", "REST APIs", "JWT"]),
-    ("Frontend", ["React.js", "JavaScript", "HTML5", "CSS3", "Tailwind"]),
-    ("Data", ["MySQL", "Flyway", "SQL"]),
-    ("Ship & test", ["Docker", "GitHub Actions", "JUnit", "Mockito", "Git", "Postman"]),
+ORBITS = [  # (ring label, [simple-icons slugs from icons.json])
+    ("Backend", ["openjdk", "spring", "springboot", "springsecurity", "hibernate", "jsonwebtokens", "apachemaven"]),
+    ("Frontend", ["react", "javascript", "html5", "css", "tailwindcss"]),
+    ("Data, testing & shipping", ["mysql", "flyway", "docker", "githubactions", "junit5", "git", "postman", "intellijidea", "linux"]),
 ]
+ICON_COLOR = {"openjdk": "E76F00", "jsonwebtokens": "D63AFF", "intellijidea": "FE315D"}  # brand-ish overrides for black logos
 
 EXPERIENCE = {
     "title": "Java Full Stack Developer Intern",
@@ -144,6 +141,8 @@ CSS = """
 .twinkle{animation:tw 3s ease-in-out infinite}@keyframes tw{50%{opacity:.15}}
 .float{animation:fl 6s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}
 .sweep{animation:sweep 2.4s cubic-bezier(.65,0,.35,1) both}@keyframes sweep{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+.blip{opacity:0;animation:blip .9s ease both}@keyframes blip{0%{opacity:0}12%{opacity:1}85%{opacity:1}100%{opacity:0}}
+.dot{animation:dot .9s ease-in-out infinite}@keyframes dot{50%{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 """
 if os.environ.get("STATIC") == "1":  # final frame only, for previews
@@ -207,43 +206,100 @@ def header():
     return svg(c, W, H, body, defs)
 
 
+def wrap(key, text, size, maxw):
+    lines, cur = [], ""
+    for w in text.split(" "):
+        t = (cur + " " + w).strip()
+        if tw(key, t, size) > maxw and cur:
+            lines.append(cur); cur = w
+        else:
+            cur = t
+    return lines + [cur]
+
+
 def about():
+    """About me as a chat thread: questions on the left, answers on the right."""
     c, W = Card(), 900
-    H = 70 + len(ABOUT) * 28 + 30
-    body = frame(W, H) + f'<path d="M1 46 H {W-1}" stroke="{LINE}"/>'
-    for i, col in enumerate(["#FF6B6B", "#FFD166", "#06D6A0"]):
-        body += f'<circle cx="{28+i*20}" cy="24" r="6" fill="{col}"/>'
-    body += f'<text x="{W/2}" y="29" text-anchor="middle" class="mono" font-size="12.5" fill="{MUTE}">{c.t("mono", "Keerthana.java")}</text>'
-    y = 84
-    for n, (ind, toks) in enumerate(ABOUT):
-        d = .3 + n * .32
-        body += f'<text x="28" y="{y}" class="mono" font-size="13" fill="{DIM}">{n+1:>2}</text>'
-        body += f'<text x="{64+ind*30}" y="{y}" class="mono type" style="animation-delay:{d:.2f}s" font-size="15">'
-        for cls, s in toks:
-            body += f'<tspan fill="{SYNTAX[cls]}"{" font-style=\"italic\"" if cls == "c" else ""}>{c.t("mono", s)}</tspan>'
-        body += "</text>"
-        y += 28
-    body += f'<rect x="{64+tw("mono", "}", 15)+4:.0f}" y="{y-28-13}" width="8" height="16" fill="{SKY}" class="blink" style="animation-delay:{.3+len(ABOUT)*.32:.2f}s"/>'
-    return svg(c, W, H, body)
+    FS, LH, PADX, PADY, MAXW = 15, 21, 18, 12, 520
+    INK = "#0B1220"
+    head = (f'<rect x="1" y="1" width="{W-2}" height="74" rx="22" fill="#0E1729"/><rect x="1" y="50" width="{W-2}" height="25" fill="#0E1729"/>'
+            f'<path d="M1 75 H {W-1}" stroke="{LINE}"/>'
+            f'<defs><linearGradient id="av" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{SKY}"/><stop offset="1" stop-color="{PEACH}"/></linearGradient></defs>'
+            f'<circle cx="52" cy="38" r="22" fill="url(#av)"/>'
+            f'<text x="52" y="45" text-anchor="middle" class="serif" font-size="21" fill="{INK}">{c.t("serif", "KR")}</text>'
+            f'<circle cx="68" cy="54" r="6" fill="{MINT}" stroke="#0E1729" stroke-width="3"/>'
+            f'<text x="88" y="34" class="sans" font-size="16" font-weight="700" fill="{TEXT}">{c.t("sansb", NAME)}</text>'
+            f'<text x="88" y="54" class="mono" font-size="12" fill="{MINT}">{c.t("mono", CHAT_STATUS)}</text>'
+            f'<text x="{W-32}" y="43" text-anchor="end" class="mono" font-size="11" letter-spacing="2" fill="{DIM}">{c.t("mono", "ABOUT ME")}</text>')
+    body, y, t = "", 104, .4
+    for q, ans in CHAT:
+        # question bubble (left)
+        qw = tw("sansb", q, FS) + PADX * 2
+        h = LH + PADY * 2
+        body += (f'<g class="rise" style="animation-delay:{t:.2f}s"><path d="M28 {y+h} q 8 -2 10 -10 V {y+18} a 18 18 0 0 1 18 -18 H {28+qw} a {h/2} {h/2} 0 0 1 0 {h} Z" fill="#1A2540"/>'
+                 f'<text x="{38+PADX}" y="{y+PADY+16}" class="sans" font-size="{FS}" font-weight="700" fill="{TEXT}">{c.t("sansb", q)}</text></g>')
+        y += h + 14
+        t += .55
+        # typing dots, then answer bubble (right)
+        lines = wrap("sans", ans, FS, MAXW)
+        aw = max(tw("sans", l, FS) for l in lines) + PADX * 2
+        h = LH * len(lines) + PADY * 2
+        x1 = W - 38
+        x0 = x1 - aw
+        body += (f'<g class="blip" style="animation-delay:{t:.2f}s"><rect x="{x1-64}" y="{y}" width="64" height="34" rx="17" fill="{SKY}" fill-opacity=".25"/>'
+                 + "".join(f'<circle cx="{x1-46+k*14}" cy="{y+17}" r="4" fill="{SKY}" class="dot" style="animation-delay:{k*.15:.2f}s"/>' for k in range(3)) + '</g>')
+        t += .9
+        body += (f'<g class="rise" style="animation-delay:{t:.2f}s"><path d="M{x0+h/2 if len(lines)==1 else x0+18} {y} H {x1-18} a 18 18 0 0 1 18 18 V {y+h-10} q 2 8 10 10 H {x0+(h/2 if len(lines)==1 else 18)} '
+                 f'{"a %s %s 0 0 1 0 -%s" % (h/2, h/2, h) if len(lines)==1 else "a 18 18 0 0 1 -18 -18 V %s a 18 18 0 0 1 18 -18" % (y+18)} Z" fill="{SKY}"/>')
+        for k, l in enumerate(lines):
+            body += f'<text x="{x0+PADX}" y="{y+PADY+16+k*LH}" class="sans" font-size="{FS}" fill="{INK}">{c.t("sans", l)}</text>'
+        body += "</g>"
+        y += h + 22
+        t += .5
+    H = y + 10
+    return svg(c, W, H, frame(W, H) + head + body)
 
 
 def stack():
+    """Tech stack as rings of logo bubbles orbiting in 3D (SMIL, plays in <img>)."""
     c, W = Card(), 900
-    body, y, d = "", 96, .2
-    for gi, (group, tools) in enumerate(STACK):
-        col = ACCENTS[gi % 4]
-        body += f'<text x="40" y="{y+20}" class="mono rise" style="animation-delay:{d:.2f}s" font-size="13" fill="{col}">{c.t("mono", group)}</text>'
-        x = 180
-        for t in tools:
-            g, w = chip(c, x, y, t, col, d)
-            body += g
-            x += w + 10
-            d += .06
-        y += 52
-    H = y + 20
-    head = (label(c, 40, 52, "The stack", SKY, 0) +
-            f'<text x="{W-40}" y="52" text-anchor="end" class="serif fade" font-style="italic" font-size="22" fill="{MUTE}">{c.t("serifi", "from schema to pixel")}</text>')
-    return svg(c, W, H, frame(W, H) + head + body)
+    N, CX, RX, RY = 48, 450, 365, 36
+    total = sum(len(t) for _, t in ORBITS)
+    body = (f'<text x="36" y="50" class="sans" font-size="20" font-weight="700" fill="{TEXT}">{c.t("sansb", "Tech Stack")}</text>'
+            f'<text x="{W-36}" y="48" text-anchor="end" class="mono" font-size="11" letter-spacing="2" fill="{DIM}">{c.t("mono", f"{total} TOOLS · IN ORBIT")}</text>')
+    defs = (f'<radialGradient id="core" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="{PEACH}" stop-opacity=".55"/><stop offset="1" stop-color="{PEACH}" stop-opacity="0"/></radialGradient>'
+            f'<radialGradient id="ball" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D2E3"/></radialGradient>')
+    y0 = 100
+    for ri, (lab, slugs) in enumerate(ORBITS):
+        cy = y0 + 72
+        col = ACCENTS[ri % 4]
+        period = 26 + ri * 6
+        sign = -1 if ri % 2 else 1
+        body += (f'<text x="{CX}" y="{y0}" text-anchor="middle" class="mono" font-size="11.5" letter-spacing="2.5" fill="{col}">{c.t("mono", lab.upper())}</text>'
+                 f'<ellipse cx="{CX}" cy="{cy+6}" rx="150" ry="14" fill="url(#core)"/>'
+                 f'<ellipse cx="{CX}" cy="{cy}" rx="{RX}" ry="{RY}" fill="none" stroke="{col}" stroke-opacity=".35" stroke-dasharray="2 6"/>')
+        for k, sl in enumerate(slugs):
+            ic = ICONS[sl]
+            hexc = "#" + ICON_COLOR.get(sl, ic["hex"])
+            th0 = 2 * math.pi * k / len(slugs)
+            tr, sc, op = [], [], []
+            for st in range(N + 1):
+                th = th0 + sign * 2 * math.pi * st / N
+                d = math.sin(th)  # +1 = front
+                tr.append(f"{CX + RX*math.cos(th):.1f} {cy + RY*d:.1f}")
+                sc.append(f"{.78 + .32*(d+1)/2:.3f}")
+                op.append(f"{.5 + .5*(d+1)/2:.2f}")
+            dur = f'dur="{period}s" repeatCount="indefinite"'
+            body += (f'<g transform="translate({tr[0]})"><animateTransform attributeName="transform" type="translate" values="{";".join(tr)}" {dur}/>'
+                     f'<animate attributeName="opacity" values="{";".join(op)}" {dur}/>'
+                     f'<g transform="scale({sc[0]})"><animateTransform attributeName="transform" type="scale" values="{";".join(sc)}" {dur}/>'
+                     f'<ellipse cx="0" cy="30" rx="18" ry="4" fill="#000" opacity=".45"/>'
+                     f'<circle r="25" fill="url(#ball)" stroke="#FFFFFF" stroke-opacity=".6"/>'
+                     f'<path d="{ic["path"]}" fill="{hexc}" transform="translate(-13 -13) scale({26/24:.4f})"/>'
+                     f'<title>{esc(ic["name"])}</title></g></g>')
+        y0 += 175
+    H = y0 - 20
+    return svg(c, W, H, frame(W, H) + body, defs)
 
 
 def experience():

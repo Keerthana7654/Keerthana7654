@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="./profile/cards/02-about.svg" width="100%" alt="About me, written as Java" />
+  <img src="./profile/cards/02-about.svg" width="100%" alt="About me, as a chat" />
 </p>
 
 <p align="center">
